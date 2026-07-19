@@ -1,0 +1,772 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Claude + MCP + Skills — Building Intelligent AI Agents</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="icon" type="image/png" href="ThiranX Logo Symbol.png">
+<style>
+  :root{
+    --bg:#FFFFFF;
+    --bg-alt:#F3EEFB;
+    --ink:#1C1530;
+    --ink-soft:#46405C;
+    --muted:#6E6684;
+    --line:#E3DBF2;
+    --primary:#7C3AED;
+    --primary-soft:#EDE3FB;
+    --signal:#C026D3;
+    --signal-soft:#FBE0F8;
+    --good:#3F8F5C;
+    --good-soft:#E4F3EA;
+    --radius:16px;
+    --display:'Fraunces', serif;
+    --body:'Manrope', sans-serif;
+    --mono:'JetBrains Mono', monospace;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{
+    font-family:var(--body); color:var(--ink); background:var(--ink);
+    overflow:hidden; height:100vh; width:100vw;
+  }
+  img,svg{display:block; max-width:100%;}
+
+  /* ---------------- DECK SHELL ---------------- */
+  .deck{ position:relative; height:100vh; width:100vw; overflow:hidden; background:var(--bg); }
+
+  .slide{
+    position:absolute; inset:0;
+    display:flex; flex-direction:column; justify-content:center;
+    padding:min(6vw,72px) min(8vw,96px);
+    opacity:0; visibility:hidden;
+    transform:translateX(40px);
+    transition:opacity .45s ease, transform .45s ease, visibility 0s .45s;
+    background:var(--bg);
+    overflow-y:auto;
+  }
+  .slide.active{
+    opacity:1; visibility:visible; transform:translateX(0);
+    transition:opacity .45s ease, transform .45s ease;
+    z-index:5;
+  }
+  .slide.alt{ background:var(--bg-alt); }
+  .slide.dark{ background:var(--ink); color:#FFFFFF; }
+
+  .slide-inner{ max-width:1180px; margin:0 auto; width:100%; }
+
+  /* eyebrow / kicker */
+  .kicker{
+    font-family:var(--mono); font-size:12.5px; letter-spacing:2px; text-transform:uppercase;
+    color:var(--primary); display:flex; align-items:center; gap:12px; margin-bottom:20px;
+  }
+  .kicker::before{ content:''; width:30px; height:1px; background:var(--primary); }
+  .slide.dark .kicker{ color:var(--signal); }
+  .slide.dark .kicker::before{ background:var(--signal); }
+
+  h1.slide-title{
+    font-family:var(--display); font-weight:600; font-style:normal;
+    font-size:clamp(32px,4.6vw,58px); line-height:1.05; letter-spacing:-0.5px; max-width:900px;
+  }
+  h1.slide-title em{ font-style:italic; color:var(--primary); font-weight:500; }
+  .slide.dark h1.slide-title em{ color:var(--signal); }
+
+  p.slide-lead{ margin-top:20px; font-size:19px; color:var(--ink-soft); max-width:660px; line-height:1.6; }
+  .slide.dark p.slide-lead{ color:rgba(255,255,255,0.7); }
+
+  /* ---------------- GRID / CARDS ---------------- */
+  .grid{ display:grid; gap:16px; margin-top:34px; }
+  .grid-3{ grid-template-columns:repeat(3,1fr); }
+  .grid-2{ grid-template-columns:repeat(2,1fr); }
+
+  .card{
+    background:#FFFFFF; border:1px solid var(--line); border-radius:var(--radius);
+    padding:24px 22px; box-shadow:0 4px 18px rgba(28,21,48,0.06);
+  }
+  .card h3{ font-family:var(--display); font-size:21px; font-weight:600; margin-bottom:10px; }
+  .card p{ color:var(--ink-soft); font-size:16px; line-height:1.55; }
+  .card .tag{
+    display:inline-block; font-family:var(--mono); font-size:11px; color:var(--primary);
+    background:var(--primary-soft); padding:4px 10px; border-radius:999px; margin-bottom:12px;
+  }
+  .pt-list{ list-style:none; display:flex; flex-direction:column; gap:9px; margin-top:2px; }
+  .pt-list li{ position:relative; padding-left:19px; font-size:16px; color:var(--ink-soft); line-height:1.5; }
+  .pt-list li::before{ content:''; position:absolute; left:0; top:8px; width:6px; height:6px; border-radius:50%; background:var(--primary); }
+  .example-box .pt-list li{ color:var(--ink); }
+  .level-card{ border-bottom:4px solid var(--line); }
+  .level-card.l1{ border-bottom-color:var(--muted); }
+  .level-card.l2{ border-bottom-color:var(--primary); }
+  .level-card.l3{ border-bottom-color:var(--good); }
+
+  .analogy{
+    display:flex; gap:14px; align-items:flex-start;
+    background:var(--good-soft); border:1px solid #CFE8DC; border-radius:var(--radius);
+    padding:18px 20px; margin-top:24px; max-width:720px;
+  }
+  .analogy > div > strong{ color:var(--good); font-family:var(--mono); font-size:10.5px; letter-spacing:1px; text-transform:uppercase; display:block; margin-bottom:5px; }
+  .analogy p{ font-size:16px; color:var(--ink-soft); line-height:1.6; }
+
+  .limit-list{ display:flex; flex-direction:column; gap:9px; margin-top:20px; max-width:660px; }
+  .limit-item{
+    display:flex; gap:12px; align-items:center;
+    padding:12px 16px; border:1px solid var(--line); border-radius:10px; background:#FFFFFF;
+    font-size:15px; color:var(--ink-soft);
+  }
+  .limit-item .x{
+    font-family:var(--mono); color:var(--signal); font-weight:600; font-size:12px;
+    width:20px; height:20px; border-radius:50%; background:var(--signal-soft);
+    display:flex; align-items:center; justify-content:center; flex-shrink:0;
+  }
+
+  .diagram-frame{ background:#FFFFFF; border:1px solid var(--line); border-radius:var(--radius); padding:22px; margin-top:20px; box-shadow:0 4px 18px rgba(28,21,48,0.06); }
+  .diagram-frame figcaption{ font-family:var(--mono); font-size:10.5px; color:var(--muted); margin-top:12px; text-align:center; }
+
+  .chip-row{ display:flex; flex-wrap:wrap; gap:11px; margin-top:22px; }
+  .chip{
+    display:flex; align-items:center; gap:9px;
+    font-family:var(--mono); font-size:14px; padding:10px 18px;
+    border:1px solid var(--line); border-radius:999px; background:#FFFFFF;
+  }
+  .chip img{ width:18px; height:18px; }
+
+  .compare{ display:grid; grid-template-columns:1fr 1fr; border:1px solid var(--line); border-radius:var(--radius); overflow:hidden; margin-top:22px; max-width:820px; box-shadow:0 4px 18px rgba(28,21,48,0.06);}
+  .compare > div{ padding:22px 22px; }
+  .compare .c-head{ font-family:var(--mono); font-size:10.5px; letter-spacing:1px; text-transform:uppercase; margin-bottom:14px; }
+  .compare .prompting{ background:#FFFFFF; border-right:1px solid var(--line); }
+  .compare .skills{ background:var(--primary-soft); }
+  .compare .prompting .c-head{ color:var(--muted); }
+  .compare .skills .c-head{ color:var(--primary); }
+  .compare ul{ list-style:none; display:flex; flex-direction:column; gap:9px; }
+  .compare li{ font-size:15px; color:var(--ink-soft); padding-left:16px; position:relative; }
+  .compare li::before{ content:'—'; position:absolute; left:0; color:var(--muted); }
+  .compare .skills li::before{ content:'✓'; color:var(--primary); }
+
+  .workflow-steps{ display:flex; flex-direction:column; margin-top:22px; max-width:680px; }
+  .wf-step{ display:flex; gap:16px; }
+  .wf-rail{ display:flex; flex-direction:column; align-items:center; }
+  .wf-dot{
+    width:32px; height:32px; border-radius:50%; background:var(--primary); color:#FFFFFF;
+    display:flex; align-items:center; justify-content:center; font-family:var(--mono); font-size:12px; font-weight:600; flex-shrink:0;
+  }
+  .wf-connector{ flex:1; width:1px; background:var(--line); min-height:24px; }
+  .wf-body{ padding:0 0 22px; }
+  .wf-body h4{ font-family:var(--display); font-size:17px; font-weight:600; margin-bottom:4px; }
+  .wf-body p{ font-size:15px; color:var(--ink-soft); }
+  .wf-tag{ font-family:var(--mono); font-size:10.5px; color:var(--primary); background:var(--primary-soft); padding:3px 8px; border-radius:999px; margin-bottom:6px; display:inline-block; }
+
+  .walkthrough{ margin-top:24px; border:1px solid var(--line); border-radius:var(--radius); overflow:hidden; max-width:760px; box-shadow:0 4px 18px rgba(28,21,48,0.06); }
+  .walkthrough .wt-head{ padding:14px 20px; background:var(--ink); color:#FFFFFF; font-family:var(--mono); font-size:11.5px; }
+  .wt-body{ padding:18px 20px; background:#FFFFFF; }
+  .wt-row{ display:flex; gap:14px; padding:11px 0; border-bottom:1px dashed var(--line); align-items:flex-start; }
+  .wt-row:last-child{ border-bottom:none; }
+  .wt-badge{ font-family:var(--mono); font-size:10px; padding:4px 9px; border-radius:6px; flex-shrink:0; white-space:nowrap; margin-top:2px;}
+  .wt-badge.claude{ background:var(--primary-soft); color:var(--primary); }
+  .wt-badge.mcp{ background:var(--good-soft); color:var(--good); }
+  .wt-badge.skill{ background:var(--signal-soft); color:#86198F; }
+  .wt-row p{ font-size:15px; color:var(--ink-soft); }
+
+  .demo-steps{ display:grid; grid-template-columns:repeat(4,1fr); gap:14px; margin-top:26px; }
+  .demo-card{ border:1px solid var(--line); border-radius:var(--radius); padding:20px 18px; background:#FFFFFF; display:flex; flex-direction:column; gap:8px; box-shadow:0 4px 18px rgba(28,21,48,0.06); }
+  .demo-card .dn{ font-family:var(--mono); font-size:10.5px; color:var(--muted); }
+  .demo-card h4{ font-family:var(--display); font-size:16.5px; font-weight:600; }
+  .demo-card p{ font-size:14px; color:var(--ink-soft); }
+
+  .app-grid{ display:grid; grid-template-columns:repeat(3,1fr); gap:14px; margin-top:26px; }
+  .app-card{ border:1px solid var(--line); border-radius:var(--radius); padding:20px 18px; background:#FFFFFF; box-shadow:0 4px 18px rgba(28,21,48,0.06); }
+  .app-card .emoji{ font-size:22px; margin-bottom:10px; }
+  .app-card h4{ font-family:var(--display); font-size:16.5px; font-weight:600; margin-bottom:4px; }
+  .app-card p{ font-size:14px; color:var(--ink-soft); }
+
+  .next-list{ display:flex; flex-direction:column; gap:11px; margin-top:24px; max-width:780px; }
+  .next-item{ display:flex; justify-content:space-between; align-items:center; gap:20px; padding:16px 20px; border:1px solid var(--line); border-radius:var(--radius); background:#FFFFFF; box-shadow:0 4px 18px rgba(28,21,48,0.06); }
+  .next-item h4{ font-family:var(--display); font-size:17px; font-weight:600; margin-bottom:3px; }
+  .next-item p{ font-size:14px; color:var(--ink-soft); }
+  .next-item .ni-tag{ font-family:var(--mono); font-size:11px; color:var(--muted); white-space:nowrap; }
+
+  /* logo slots */
+  .example-box{
+    margin-top:22px; max-width:680px;
+    border:1.5px solid var(--primary); border-radius:var(--radius);
+    background:var(--primary-soft); padding:18px 20px;
+  }
+  .example-box > strong{
+    font-family:var(--mono); font-size:10.5px; letter-spacing:1.5px; text-transform:uppercase;
+    color:var(--primary); display:block; margin-bottom:6px;
+  }
+  .pt-list li strong{ color:var(--ink); font-weight:700; }
+  .example-box p{ font-size:16px; color:var(--ink); line-height:1.6; }
+
+  .brand-logo{
+    width:40px; height:40px; border-radius:10px; flex-shrink:0;
+    box-shadow:0 2px 8px rgba(28,21,48,0.18);
+  }
+  .closing-logo{
+    height:68px; width:auto; border-radius:14px; flex-shrink:0;
+    box-shadow:0 10px 30px rgba(0,0,0,0.4);
+  }
+
+  /* ---------------- TOP CHROME ---------------- */
+  .chrome-top{
+    position:fixed; top:0; left:0; right:0; z-index:50;
+    display:flex; align-items:center; justify-content:space-between;
+    padding:18px 32px; pointer-events:none;
+  }
+  .chrome-top > *{ pointer-events:auto; }
+  .brand-mini{ display:flex; align-items:center; gap:12px; }
+  .brand-mini span{ font-family:var(--display); font-weight:600; font-size:14px; color:var(--ink); }
+  .thiranx-link{
+    font-family:var(--mono); font-size:11.5px; padding:8px 16px; border-radius:999px;
+    background:var(--ink); color:#FFFFFF; text-decoration:none;
+  }
+
+  /* ---------------- BOTTOM CHROME / NAV ---------------- */
+  .chrome-bottom{
+    position:fixed; bottom:0; left:0; right:0; z-index:50;
+    display:flex; align-items:center; justify-content:space-between;
+    padding:20px 32px;
+  }
+  .progress-track{
+    position:fixed; top:0; left:0; height:3px; background:var(--primary); z-index:60;
+    transition:width .35s ease; width:0%;
+  }
+  .slide-counter{ font-family:var(--mono); font-size:12px; color:var(--muted); }
+  .slide-counter b{ color:var(--ink); font-weight:600; }
+  .nav-btns{ display:flex; gap:10px; }
+  .nav-btn{
+    width:46px; height:46px; border-radius:50%; border:1px solid var(--line); background:#FFFFFF;
+    display:flex; align-items:center; justify-content:center; cursor:pointer; color:var(--ink);
+    transition:background .15s, transform .1s;
+  }
+  .nav-btn:hover{ background:var(--primary-soft); border-color:var(--primary); }
+  .nav-btn:active{ transform:scale(0.94); }
+  .nav-btn.primary{ background:var(--ink); color:#FFFFFF; border-color:var(--ink); }
+  .nav-btn.primary:hover{ background:var(--primary); border-color:var(--primary); }
+  .nav-btn svg{ width:18px; height:18px; }
+  .nav-btn:disabled{ opacity:0.3; cursor:default; }
+
+  .dots{ display:flex; gap:6px; position:fixed; bottom:22px; left:50%; transform:translateX(-50%); z-index:50; }
+  .dot{ width:6px; height:6px; border-radius:50%; background:var(--line); cursor:pointer; transition:all .2s; }
+  .dot.active{ background:var(--primary); width:20px; border-radius:3px; }
+
+  @media (max-width:820px){
+    .grid-3, .grid-2, .compare, .demo-steps, .app-grid{ grid-template-columns:1fr; }
+    .chrome-top{ padding:14px 18px; }
+    .chrome-bottom{ padding:14px 18px; }
+    .slide{ padding:90px 24px 90px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="progress-track" id="progressTrack"></div>
+
+<div class="chrome-top">
+  <div class="brand-mini">
+    <img class="brand-logo" src="ThiranX Logo Symbol.png" alt="ThiranX logo">
+    <span>AI Agents Webinar</span>
+  </div>
+  <a class="thiranx-link" href="https://thiranx.in " target="_blank" rel="noopener">Thiranx ↗</a>
+</div>
+
+<div class="deck" id="deck">
+
+  <!-- SLIDE 0 — TITLE -->
+  <section class="slide active">
+    <div class="slide-inner">
+      <div class="kicker">Live Webinar</div>
+      <h1 class="slide-title">Claude, MCP &amp; Skills — <em>building intelligent AI agents.</em></h1>
+      <p class="slide-lead">A plain-language walkthrough: what an agent is, what Claude brings, how MCP gives it hands, and how Skills give it a playbook.</p>
+      <div class="diagram-frame" style="margin-top:38px; max-width:760px;">
+        <svg viewBox="0 0 760 220" xmlns="http://www.w3.org/2000/svg">
+          <circle cx="380" cy="110" r="130" fill="none" stroke="#E3DBF2" stroke-width="1"/>
+          <line x1="380" y1="110" x2="380" y2="30" stroke="#D8CCEC" stroke-width="1.5" stroke-dasharray="3 5"/>
+          <line x1="380" y1="110" x2="540" y2="55" stroke="#D8CCEC" stroke-width="1.5" stroke-dasharray="3 5"/>
+          <line x1="380" y1="110" x2="580" y2="180" stroke="#D8CCEC" stroke-width="1.5" stroke-dasharray="3 5"/>
+          <line x1="380" y1="110" x2="220" y2="55" stroke="#D8CCEC" stroke-width="1.5" stroke-dasharray="3 5"/>
+          <line x1="380" y1="110" x2="180" y2="180" stroke="#D8CCEC" stroke-width="1.5" stroke-dasharray="3 5"/>
+          <circle cx="380" cy="110" r="42" fill="#7C3AED"/>
+          <text x="380" y="106" text-anchor="middle" font-family="Fraunces, serif" font-size="15" font-weight="600" fill="#FFFFFF">Claude</text>
+          <text x="380" y="123" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#E9D5FF">the brain</text>
+          <circle cx="380" cy="30" r="27" fill="#FFFFFF" stroke="#C026D3" stroke-width="1.5"/>
+          <text x="380" y="34" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#1C1530">MCP</text>
+          <circle cx="540" cy="55" r="27" fill="#FFFFFF" stroke="#C026D3" stroke-width="1.5"/>
+          <text x="540" y="59" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" fill="#1C1530">Files</text>
+          <circle cx="580" cy="180" r="27" fill="#FFFFFF" stroke="#C026D3" stroke-width="1.5"/>
+          <text x="580" y="184" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" fill="#1C1530">GitHub</text>
+          <circle cx="220" cy="55" r="27" fill="#FFFFFF" stroke="#3F8F5C" stroke-width="1.5"/>
+          <text x="220" y="59" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#1C1530">Skill</text>
+          <circle cx="180" cy="180" r="27" fill="#FFFFFF" stroke="#3F8F5C" stroke-width="1.5"/>
+          <text x="180" y="184" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#1C1530">Skill</text>
+        </svg>
+      </div>
+    </div>
+  </section>
+
+  <!-- SLIDE 1 — WHAT ARE AI AGENTS -->
+  <section class="slide alt">
+    <div class="slide-inner">
+      <div class="kicker">01 · Foundations</div>
+      <h1 class="slide-title">What are <em>AI Agents?</em></h1>
+      <p class="slide-lead">Chatbot, assistant, agent — three terms people use loosely. Here's the real difference, ranked by how much a system can actually do.</p>
+      <div class="grid grid-3">
+        <div class="card level-card l1">
+          <span class="tag">Level 1</span>
+          <h3>AI Chatbot</h3>
+          <p>Answers in a chat window. Knows only what's in the conversation. Can't check anything live.</p>
+        </div>
+        <div class="card level-card l2">
+          <span class="tag">Level 2</span>
+          <h3>AI Assistant</h3>
+          <p>Uses a few built-in tools — search, a calculation, an uploaded file. Waits for you, step by step.</p>
+        </div>
+        <div class="card level-card l3">
+          <span class="tag">Level 3</span>
+          <h3>AI Agent</h3>
+          <p>Given a goal, plans the steps, connects to real tools on its own, and keeps working until it's done.</p>
+        </div>
+      </div>
+      <div class="example-box">
+        <strong>Example — "What's the weather tomorrow?"</strong>
+        <ul class="pt-list">
+          <li><strong>Chatbot</strong> guesses from old training data.</li>
+          <li><strong>Assistant</strong> runs a weather search and tells you.</li>
+          <li><strong>Agent</strong> checks the forecast, sees rain, and reschedules your calendar event for you.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- SLIDE 2 — AGENT DIAGRAM + WHY NOW -->
+  <section class="slide">
+    <div class="slide-inner">
+      <div class="kicker">01 · Foundations</div>
+      <h1 class="slide-title" style="font-size:clamp(26px,3.4vw,40px);">Growing capability, <em>left to right.</em></h1>
+      <div class="diagram-frame">
+        <svg viewBox="0 0 900 170" xmlns="http://www.w3.org/2000/svg">
+          <rect x="30" y="35" width="180" height="80" rx="12" fill="#F3EEFB" stroke="#6E6684" stroke-width="1.5"/>
+          <text x="120" y="75" text-anchor="middle" font-family="Fraunces, serif" font-size="14" font-weight="600" fill="#1C1530">Chatbot</text>
+          <text x="120" y="93" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" fill="#6E6684">sealed box</text>
+          <rect x="360" y="35" width="180" height="80" rx="12" fill="#EDE3FB" stroke="#7C3AED" stroke-width="1.5"/>
+          <text x="450" y="75" text-anchor="middle" font-family="Fraunces, serif" font-size="14" font-weight="600" fill="#1C1530">Assistant</text>
+          <text x="450" y="93" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" fill="#7C3AED">a couple of tools</text>
+          <rect x="690" y="35" width="180" height="80" rx="12" fill="#FBE0F8" stroke="#C026D3" stroke-width="1.5"/>
+          <text x="780" y="75" text-anchor="middle" font-family="Fraunces, serif" font-size="14" font-weight="600" fill="#1C1530">Agent</text>
+          <text x="780" y="93" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9" fill="#86198F">full web of tools</text>
+          <line x1="215" y1="75" x2="355" y2="75" stroke="#D8CCEC" stroke-width="1.5" stroke-dasharray="3 5"/>
+          <polygon points="355,70 365,75 355,80" fill="#6E6684"/>
+          <line x1="545" y1="75" x2="685" y2="75" stroke="#D8CCEC" stroke-width="1.5" stroke-dasharray="3 5"/>
+          <polygon points="685,70 695,75 685,80" fill="#6E6684"/>
+        </svg>
+        <figcaption>the jump from "assistant" to "agent" is the ability to plan and follow through unattended</figcaption>
+      </div>
+      <div class="analogy">
+        <div>
+          <strong>Everyday analogy</strong>
+          <ul class="pt-list">
+            <li><strong>Chatbot</strong> = a phone-a-friend who only knows what you tell them.</li>
+            <li><strong>Assistant</strong> = an intern — hand them one task, they do it, hand it back.</li>
+            <li><strong>Agent</strong> = a project manager — give a goal, and they plan, gather what's needed, and follow through.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SLIDE 3 — WHAT IS CLAUDE -->
+  <section class="slide">
+    <div class="slide-inner">
+      <div class="kicker">02 · Understanding Claude</div>
+      <h1 class="slide-title">The <em>brain</em> of the agent.</h1>
+      <div class="grid grid-2" style="max-width:820px;">
+        <div class="card">
+          <h3 style="display:flex; align-items:center; gap:10px;">What is Claude? <img src="https://cdn.simpleicons.org/anthropic" alt="Anthropic" style="width:18px; height:18px;"></h3>
+          <p>An AI model built by Anthropic. Talk to it in plain English and it reads, reasons, writes, and answers — like a very well-read colleague you can ask anything.</p>
+        </div>
+        <div class="card">
+          <h3>What Claude can do</h3>
+          <ul class="pt-list">
+            <li>Write and edit text</li>
+            <li>Explain and debug code</li>
+            <li>Analyze documents and data</li>
+            <li>Connected properly — plan and carry through a multi-step task</li>
+          </ul>
+        </div>
+      </div>
+      <div class="example-box">
+        <strong>Example</strong>
+        <p>Paste in a 20-page contract and ask "what are the three riskiest clauses for us?" — Claude reads the whole thing and reasons through it, the same way a sharp colleague would, in seconds.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- SLIDE 4 — CLAUDE LIMITATIONS -->
+  <section class="slide alt">
+    <div class="slide-inner">
+      <div class="kicker">02 · Understanding Claude</div>
+      <h1 class="slide-title" style="font-size:clamp(26px,3.4vw,40px);">Locked in the room, <em>without help.</em></h1>
+      <div class="diagram-frame" style="max-width:820px;">
+        <svg viewBox="0 0 780 190" xmlns="http://www.w3.org/2000/svg">
+          <rect x="250" y="25" width="280" height="130" rx="10" fill="#FFFFFF" stroke="#6E6684" stroke-width="1.5"/>
+          <rect x="370" y="105" width="34" height="46" fill="#F3EEFB" stroke="#6E6684" stroke-width="1.5"/>
+          <circle cx="380" cy="30" r="30" fill="#7C3AED"/>
+          <text x="380" y="34" text-anchor="middle" font-family="Fraunces, serif" font-size="12" font-weight="600" fill="#FFFFFF">Claude</text>
+          <g>
+            <circle cx="100" cy="50" r="24" fill="#FFFFFF" stroke="#B8ABD6" stroke-width="1.5"/>
+            <text x="100" y="54" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#46405C">Inbox</text>
+            <line x1="84" y1="34" x2="116" y2="66" stroke="#C026D3" stroke-width="1.5"/>
+            <circle cx="100" cy="130" r="24" fill="#FFFFFF" stroke="#B8ABD6" stroke-width="1.5"/>
+            <text x="100" y="134" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#46405C">Files</text>
+            <line x1="84" y1="114" x2="116" y2="146" stroke="#C026D3" stroke-width="1.5"/>
+            <circle cx="680" cy="50" r="24" fill="#FFFFFF" stroke="#B8ABD6" stroke-width="1.5"/>
+            <text x="680" y="54" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8" fill="#46405C">Live web</text>
+            <line x1="664" y1="34" x2="696" y2="66" stroke="#C026D3" stroke-width="1.5"/>
+            <circle cx="680" cy="130" r="24" fill="#FFFFFF" stroke="#B8ABD6" stroke-width="1.5"/>
+            <text x="680" y="134" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8" fill="#46405C">Database</text>
+            <line x1="664" y1="114" x2="696" y2="146" stroke="#C026D3" stroke-width="1.5"/>
+          </g>
+        </svg>
+        <figcaption>the door opens only once a connection like MCP is in place</figcaption>
+      </div>
+      <div class="limit-list">
+        <div class="limit-item"><span class="x">✕</span>Doesn't know what happened after training, unless told or given a way to look it up</div>
+        <div class="limit-item"><span class="x">✕</span>Can't see your files, inbox, or database on its own</div>
+        <div class="limit-item"><span class="x">✕</span>Can't send a message or click a button in the real world by itself</div>
+      </div>
+      <div class="example-box">
+        <strong>Example</strong>
+        <p>Ask "did my colleague reply to that email yet?" — without a connection, Claude has no way to check. It can only tell you how to check it yourself.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- SLIDE 5 — WHY MCP -->
+  <section class="slide">
+    <div class="slide-inner">
+      <div class="kicker">03 · Model Context Protocol</div>
+      <h1 class="slide-title">The standard that gives Claude <em>hands.</em></h1>
+      <div class="grid grid-2" style="max-width:820px;">
+        <div class="card">
+          <h3>Why MCP was created</h3>
+          <ul class="pt-list">
+            <li>Before MCP: a custom, one-off connection per tool — one for Slack, another for GitHub, another for a database.</li>
+            <li>MCP replaced all that custom wiring with one shared standard.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>How it connects Claude to tools</h3>
+          <ul class="pt-list">
+            <li>Claude "speaks" MCP.</li>
+            <li>Any tool that also speaks MCP plugs straight in.</li>
+            <li>No custom code needed for each new connection.</li>
+          </ul>
+        </div>
+      </div>
+      <div class="analogy">
+        <div>
+          <strong>Everyday analogy</strong>
+          <p>Before USB-C, every gadget needed its own charger. MCP is the USB-C port for AI — one standard connector so Claude can plug into Gmail, a database, or your files without a custom adapter each time.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SLIDE 6 — MCP FLOW -->
+  <section class="slide alt">
+    <div class="slide-inner">
+      <div class="kicker">03 · Model Context Protocol</div>
+      <h1 class="slide-title" style="font-size:clamp(26px,3.4vw,40px);">Host, Client &amp; <em>Server.</em></h1>
+      <div class="diagram-frame">
+        <svg viewBox="0 0 900 200" xmlns="http://www.w3.org/2000/svg">
+          <rect x="20" y="45" width="230" height="100" rx="14" fill="#EDE3FB" stroke="#7C3AED" stroke-width="1.5"/>
+          <text x="135" y="83" text-anchor="middle" font-family="Fraunces, serif" font-size="16" font-weight="600" fill="#1C1530">HOST</text>
+          <text x="135" y="105" text-anchor="middle" font-family="Manrope, sans-serif" font-size="12" fill="#46405C">Claude Desktop / App</text>
+          <text x="135" y="123" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#6E6684">where you talk to Claude</text>
+          <line x1="250" y1="95" x2="320" y2="95" stroke="#D8CCEC" stroke-width="1.5" stroke-dasharray="4 4"/>
+          <polygon points="320,90 330,95 320,100" fill="#6E6684"/>
+          <rect x="335" y="45" width="230" height="100" rx="14" fill="#FFFFFF" stroke="#E3DBF2" stroke-width="1.5"/>
+          <text x="450" y="83" text-anchor="middle" font-family="Fraunces, serif" font-size="16" font-weight="600" fill="#1C1530">CLIENT</text>
+          <text x="450" y="105" text-anchor="middle" font-family="Manrope, sans-serif" font-size="12" fill="#46405C">The MCP connector</text>
+          <text x="450" y="123" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#6E6684">manages one tool link</text>
+          <line x1="565" y1="95" x2="635" y2="95" stroke="#D8CCEC" stroke-width="1.5" stroke-dasharray="4 4"/>
+          <polygon points="635,90 645,95 635,100" fill="#6E6684"/>
+          <rect x="650" y="45" width="230" height="100" rx="14" fill="#FBE0F8" stroke="#C026D3" stroke-width="1.5"/>
+          <text x="765" y="83" text-anchor="middle" font-family="Fraunces, serif" font-size="16" font-weight="600" fill="#1C1530">SERVER</text>
+          <text x="765" y="105" text-anchor="middle" font-family="Manrope, sans-serif" font-size="12" fill="#46405C">GitHub, Files, Browser…</text>
+          <text x="765" y="123" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.5" fill="#6E6684">the actual tool / data</text>
+          <text x="450" y="178" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" fill="#6E6684">you ask Claude → the client asks the server → the answer flows back</text>
+        </svg>
+      </div>
+    </div>
+  </section>
+
+  <!-- SLIDE 7 — MCP EXAMPLES -->
+  <section class="slide">
+    <div class="slide-inner">
+      <div class="kicker">03 · Model Context Protocol</div>
+      <h1 class="slide-title" style="font-size:clamp(26px,3.4vw,40px);">Real MCP servers <em>in use today.</em></h1>
+      <div class="chip-row">
+        <div class="chip"><img src="https://cdn.simpleicons.org/github" alt="GitHub"> GitHub — read issues, open pull requests</div>
+        <div class="chip"><img src="https://cdn.simpleicons.org/files/7C3AED" alt="Filesystem"> Filesystem — read and write local files</div>
+        <div class="chip"><img src="https://cdn.simpleicons.org/googlechrome" alt="Browser"> Browser — visit and read live web pages</div>
+        <div class="chip"><img src="https://cdn.simpleicons.org/docker" alt="Docker"> Docker — manage containers</div>
+        <div class="chip">💬 Slack — read and send messages</div>
+        <div class="chip"><img src="https://cdn.simpleicons.org/sqlite" alt="Database"> Database — query real, live data</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SLIDE 8 — SKILLS WHAT/WHY -->
+  <section class="slide alt">
+    <div class="slide-inner">
+      <div class="kicker">04 · Claude Skills</div>
+      <h1 class="slide-title">The <em>playbook</em> Claude follows.</h1>
+      <div class="grid grid-2" style="max-width:820px;">
+        <div class="card">
+          <h3>What are Skills?</h3>
+          <ul class="pt-list">
+            <li>A saved set of instructions for one job — the format, steps, tone.</li>
+            <li>Claude opens it automatically when a matching task shows up.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>Why they're useful</h3>
+          <ul class="pt-list">
+            <li>Without one: you re-explain your report format every conversation.</li>
+            <li>With one: saved once, so results stay consistent across the whole team.</li>
+          </ul>
+        </div>
+      </div>
+      <div class="analogy">
+        <div>
+          <strong>Everyday analogy</strong>
+          <p>A Skill is a recipe card taped inside a cabinet. A new cook doesn't need to be re-trained — they follow the card, and the dish comes out the same way every time.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SLIDE 9 — SKILL CARD DIAGRAM -->
+  <section class="slide">
+    <div class="slide-inner">
+      <div class="kicker">04 · Claude Skills</div>
+      <h1 class="slide-title" style="font-size:clamp(26px,3.4vw,40px);">One file, <em>followed exactly.</em></h1>
+      <div class="diagram-frame" style="max-width:520px;">
+        <svg viewBox="0 0 460 290" xmlns="http://www.w3.org/2000/svg">
+          <rect x="20" y="20" width="420" height="250" rx="14" fill="#FFFFFF" stroke="#C026D3" stroke-width="2" stroke-dasharray="6 5"/>
+          <text x="45" y="56" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#86198F">SKILL.md</text>
+          <text x="45" y="86" font-family="Fraunces, serif" font-size="17" font-weight="600" fill="#1C1530">Weekly Sales Report</text>
+          <line x1="45" y1="102" x2="415" y2="102" stroke="#E3DBF2" stroke-width="1"/>
+          <circle cx="53" cy="128" r="4" fill="#7C3AED"/>
+          <text x="66" y="133" font-family="Manrope, sans-serif" font-size="12.5" fill="#46405C">Pull this week's numbers from the sheet</text>
+          <circle cx="53" cy="158" r="4" fill="#7C3AED"/>
+          <text x="66" y="163" font-family="Manrope, sans-serif" font-size="12.5" fill="#46405C">Use the standard 4-section layout</text>
+          <circle cx="53" cy="188" r="4" fill="#7C3AED"/>
+          <text x="66" y="193" font-family="Manrope, sans-serif" font-size="12.5" fill="#46405C">Flag any region down more than 10%</text>
+          <rect x="45" y="215" width="130" height="24" rx="12" fill="#EDE3FB"/>
+          <text x="110" y="231" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" fill="#7C3AED">reused every week</text>
+        </svg>
+      </div>
+    </div>
+  </section>
+
+  <!-- SLIDE 10 — PROMPTING VS SKILLS -->
+  <section class="slide alt">
+    <div class="slide-inner">
+      <div class="kicker">04 · Claude Skills</div>
+      <h1 class="slide-title" style="font-size:clamp(26px,3.4vw,40px);">Prompting vs. <em>Skills.</em></h1>
+      <div class="compare">
+        <div class="prompting">
+          <div class="c-head">Plain prompting</div>
+          <ul>
+            <li>Re-type instructions every conversation</li>
+            <li>Easy to forget a detail</li>
+            <li>Only lives in that one chat</li>
+          </ul>
+        </div>
+        <div class="skills">
+          <div class="c-head">Claude Skills</div>
+          <ul>
+            <li>Saved once, reused automatically</li>
+            <li>Same format, every single time</li>
+            <li>Shared across the whole team</li>
+          </ul>
+        </div>
+      </div>
+      <div class="example-box">
+        <strong>Example</strong>
+        <ul class="pt-list">
+          <li><strong>Without a Skill:</strong> you type out your report format every Monday, and it drifts a little each time.</li>
+          <li><strong>With a Skill:</strong> you say "prep the weekly report" and it comes out in the exact same layout, every week, without re-explaining anything.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- SLIDE 11 — WORKFLOW TOGETHER -->
+  <section class="slide">
+    <div class="slide-inner">
+      <div class="kicker">05 · Working Together</div>
+      <h1 class="slide-title" style="font-size:clamp(26px,3.4vw,40px);">This is where <em>"agent" happens.</em></h1>
+      <div class="workflow-steps">
+        <div class="wf-step">
+          <div class="wf-rail"><div class="wf-dot">1</div><div class="wf-connector"></div></div>
+          <div class="wf-body"><span class="wf-tag">Claude</span><h4>Understand the goal, plan the steps</h4><p>Breaks the request into what needs to happen.</p></div>
+        </div>
+        <div class="wf-step">
+          <div class="wf-rail"><div class="wf-dot">2</div><div class="wf-connector"></div></div>
+          <div class="wf-body"><span class="wf-tag">MCP</span><h4>Reach out, get the real data</h4><p>Connects to a live tool wherever a step needs it.</p></div>
+        </div>
+        <div class="wf-step">
+          <div class="wf-rail"><div class="wf-dot">3</div><div class="wf-connector"></div></div>
+          <div class="wf-body"><span class="wf-tag">Skills</span><h4>Do it the way you've defined</h4><p>A matching Skill sets the format, order, tone.</p></div>
+        </div>
+        <div class="wf-step">
+          <div class="wf-rail"><div class="wf-dot">✓</div></div>
+          <div class="wf-body"><span class="wf-tag" style="background:var(--good-soft); color:var(--good);">Result</span><h4>A finished task, not just an answer</h4></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SLIDE 12 — WALKTHROUGH -->
+  <section class="slide alt">
+    <div class="slide-inner">
+      <div class="kicker">05 · Working Together</div>
+      <h1 class="slide-title" style="font-size:clamp(26px,3.4vw,38px);">"Prepare my weekly <em>sales report.</em>"</h1>
+      <div class="walkthrough">
+        <div class="wt-head">▸ FROM START TO FINISH</div>
+        <div class="wt-body">
+          <div class="wt-row"><span class="wt-badge claude">Claude</span><p>Recognizes this is a recurring report task.</p></div>
+          <div class="wt-row"><span class="wt-badge mcp">MCP</span><p>Pulls this week's actual sales numbers from the spreadsheet.</p></div>
+          <div class="wt-row"><span class="wt-badge skill">Skill</span><p>Applies the team's saved report layout and tone.</p></div>
+          <div class="wt-row"><span class="wt-badge claude">Claude</span><p>Writes the report and flags anything unusual.</p></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SLIDE 13 — LIVE DEMO -->
+  <section class="slide">
+    <div class="slide-inner">
+      <div class="kicker">06 · Live Demo</div>
+      <h1 class="slide-title">Four steps, <em>on screen.</em></h1>
+      <div class="demo-steps">
+        <div class="demo-card"><span class="dn">STEP 1</span><h4>Install Claude Desktop</h4><p>Set up the app to connect to tools on this machine.</p></div>
+        <div class="demo-card"><span class="dn">STEP 2</span><h4>Add an MCP server</h4><p>Connect one real tool, like Filesystem or GitHub.</p></div>
+        <div class="demo-card"><span class="dn">STEP 3</span><h4>Create a simple Skill</h4><p>Write one instruction file for a recurring task.</p></div>
+        <div class="demo-card"><span class="dn">STEP 4</span><h4>Ask Claude to do it</h4><p>Watch it plan, connect, and complete the task live.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SLIDE 14 — APPLICATIONS -->
+  <section class="slide alt">
+    <div class="slide-inner">
+      <div class="kicker">07 · Real-World Applications</div>
+      <h1 class="slide-title">Where this shows up <em>today.</em></h1>
+      <div class="app-grid">
+        <div class="app-card"><div class="emoji">💻</div><h4>Software Development</h4><p>Reading code, writing tests, opening pull requests.</p></div>
+        <div class="app-card"><div class="emoji">⚙️</div><h4>DevOps</h4><p>Checking deployments, watching logs for issues.</p></div>
+        <div class="app-card"><div class="emoji">🔎</div><h4>Research</h4><p>Gathering sources, summarizing fast-moving topics.</p></div>
+        <div class="app-card"><div class="emoji">🤖</div><h4>Automation</h4><p>Turning a manual, repeated task into something that runs.</p></div>
+        <div class="app-card"><div class="emoji">📊</div><h4>Business Workflows</h4><p>Reports and approvals that used to take hours by hand.</p></div>
+        <div class="app-card"><div class="emoji">🎓</div><h4>Student Productivity</h4><p>Research help and organizing notes and assignments.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SLIDE 15 — WHAT'S NEXT -->
+  <section class="slide">
+    <div class="slide-inner">
+      <div class="kicker">08 · What's Next</div>
+      <h1 class="slide-title">Where to go <em>after today.</em></h1>
+      <div class="next-list">
+        <div class="next-item"><div><h4>Claude Code</h4><p>Claude built for writing, running, and shipping real software.</p></div><span class="ni-tag">go deeper</span></div>
+        <div class="next-item"><div><h4>AI Coding Agents</h4><p>Agents that write, test, and fix code themselves.</p></div><span class="ni-tag">go deeper</span></div>
+        <div class="next-item"><div><h4>Multi-Agent Systems</h4><p>Several agents, each with a role, coordinating together.</p></div><span class="ni-tag">go deeper</span></div>
+        <div class="next-item"><div><h4>Career Opportunities in AI Agents</h4><p>A fast-growing field for builders who understand both.</p></div><span class="ni-tag">go deeper</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SLIDE 16 — CLOSING / THIRANX -->
+  <section class="slide dark">
+    <div class="slide-inner">
+      <div class="kicker">Thank You</div>
+      <h1 class="slide-title" style="color:#FFFFFF;">Brought to you <em>by Thiranx.</em></h1>
+      <p class="slide-lead" style="color:rgba(255,255,255,0.7); margin-bottom:30px;">Questions, feedback, or want to go deeper on any of this? Reach out.</p>
+      <div style="display:flex; align-items:center; gap:22px; flex-wrap:wrap;">
+        <img class="closing-logo" src="ThiranX Logo -.jpg.jpeg" alt="ThiranX — Because Degrees Aren't Enough">
+        <a class="thiranx-link" style="background:#FFFFFF; color:#1C1530; font-size:13px; padding:12px 22px;" href="https://thiranx.in" target="_blank" rel="noopener">Visit Thiranx ↗</a>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+<div class="dots" id="dots"></div>
+
+<div class="chrome-bottom">
+  <div class="slide-counter"><b id="curNum">01</b> / <span id="totalNum">17</span></div>
+  <div class="nav-btns">
+    <button class="nav-btn" id="prevBtn" aria-label="Previous slide">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
+    </button>
+    <button class="nav-btn primary" id="nextBtn" aria-label="Next slide">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg>
+    </button>
+  </div>
+</div>
+
+<script>
+  const slides = document.querySelectorAll('.slide');
+  const total = slides.length;
+  let current = 0;
+  const dotsEl = document.getElementById('dots');
+  const curNumEl = document.getElementById('curNum');
+  const totalNumEl = document.getElementById('totalNum');
+  const progressTrack = document.getElementById('progressTrack');
+  totalNumEl.textContent = String(total).padStart(2,'0');
+
+  for(let i=0;i<total;i++){
+    const d = document.createElement('div');
+    d.className = 'dot' + (i===0 ? ' active' : '');
+    d.addEventListener('click', () => goTo(i));
+    dotsEl.appendChild(d);
+  }
+  const dotEls = document.querySelectorAll('.dot');
+
+  function render(){
+    slides.forEach((s,i) => s.classList.toggle('active', i===current));
+    dotEls.forEach((d,i) => d.classList.toggle('active', i===current));
+    curNumEl.textContent = String(current+1).padStart(2,'0');
+    progressTrack.style.width = ((current+1)/total*100) + '%';
+    document.getElementById('prevBtn').disabled = current===0;
+    document.getElementById('nextBtn').disabled = current===total-1;
+    slides[current].scrollTop = 0;
+  }
+  function goTo(i){ current = Math.max(0, Math.min(total-1, i)); render(); }
+  function next(){ goTo(current+1); }
+  function prev(){ goTo(current-1); }
+
+  document.getElementById('nextBtn').addEventListener('click', next);
+  document.getElementById('prevBtn').addEventListener('click', prev);
+  document.addEventListener('keydown', (e) => {
+    if(e.key==='ArrowRight' || e.key===' ') next();
+    if(e.key==='ArrowLeft') prev();
+  });
+
+  let touchStartX = 0;
+  document.addEventListener('touchstart', e => touchStartX = e.touches[0].clientX);
+  document.addEventListener('touchend', e => {
+    const dx = e.changedTouches[0].clientX - touchStartX;
+    if(dx > 60) prev();
+    if(dx < -60) next();
+  });
+
+  render();
+</script>
+
+</body>
+</html>
